@@ -1,0 +1,15 @@
+// Dev helper: node tests/shot.mjs <location> <outPrefix> [json array of steps]
+// step: { look:[yaw,pitch], time, weather, control:{id:v}, focus:true, wait:ms, name, fov, size:[w,h] }
+import { chromium } from 'playwright-core';
+const [, , loc, out, json = '[{"name":"a"}]', w = '1280', h = '720', quality = 'high'] = process.argv;
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist', '--force_high_performance_gpu', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+const p = await b.newPage({ viewport: { width: +w, height: +h } }); const logs = []; p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) logs.push(m.text().slice(0, 700)); }); p.on('pageerror', (e) => logs.push('PAGEERROR ' + e.stack?.slice(0, 600)));
+await p.addInitScript((q) => { if (!localStorage.cozyverse) localStorage.cozyverse = JSON.stringify({ state: { prefs: { quality: q, master: 0.7, ytVolume: 60, sensitivity: 1, reduceMotion: false, autoHide: 5, adaptive: false, fps: false }, hint: false }, version: 1 }); }, quality);
+await p.goto(process.env.URL ?? 'http://localhost:5173/', { waitUntil: 'domcontentloaded' }); const t0 = Date.now(); await p.click(`[data-loc="${loc}"]`);
+await p.waitForFunction(() => ['ready', 'error'].includes(window.__cozy?.store.getState().phase), null, { timeout: 60000 }).catch(() => logs.push('TIMEOUT')); const load = Date.now() - t0; await p.waitForTimeout(2600);
+for (const s of JSON.parse(json)) {
+  await p.evaluate((s) => { const { engine: e, store } = window.__cozy, st = store.getState(); if (s.time) st.setTime(s.time); if (s.weather) st.setWeather(s.weather); if (s.look) e.rig.look(s.look[0], s.look[1], true); if (s.zoom) e.rig.tz = s.zoom; if (s.control) for (const [k, v] of Object.entries(s.control)) e.setControl(k, v); if (s.focus !== undefined) e.setFocus(s.focus); if (s.panel !== undefined) store.setState({ panel: s.panel, uiVisible: true }); if (s.zen !== undefined) store.setState({ zen: s.zen }); }, s);
+  await p.waitForTimeout(s.wait ?? (s.time || s.weather ? 4200 : 900)); if (s.name) await p.screenshot({ path: `${out}_${s.name}.jpg`, type: 'jpeg', quality: 82 });
+}
+const info = await p.evaluate(async () => { const e = window.__cozy.engine, r = e.renderer; let n = 0; const t = performance.now(); await new Promise((res) => { const f = () => { n++; performance.now() - t > 1500 ? res() : requestAnimationFrame(f); }; requestAnimationFrame(f); }); const g = r.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { fps: Math.round(n / ((performance.now() - t) / 1000)), calls: r.info.render.calls, tris: r.info.render.triangles, tex: r.info.memory.textures, geo: r.info.memory.geometries, gpu: g.getParameter(x.UNMASKED_RENDERER_WEBGL), err: window.__cozy.store.getState().error }; }).catch((e) => String(e));
+console.log(loc, 'load', load, JSON.stringify(info)); [...new Set(logs)].slice(0, 12).forEach((l) => console.log('LOG', l)); await b.close();

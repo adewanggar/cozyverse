@@ -1,0 +1,23 @@
+{
+ "asphalt": 0.809,
+ "bark": 0.901,
+ "brushed": 0.439,
+ "canvas": 0.901,
+ "concrete": 0.861,
+ "deck": 0.785,
+ "ground": 0.941,
+ "knit": 0.949,
+ "leather": 0.49,
+ "linen": 0.921,
+ "nylon": 0.55,
+ "plaster": 0.861,
+ "rug": 0.969,
+ "sand": 0.931,
+ "snow": 0.82,
+ "stone": 0.876,
+ "upholstery": 0.951,
+ "wood_dark": 0.446,
+ "wood_floor": 0.571,
+ "wood_light": 0.569,
+ "wood_wall": 0.702
+}
