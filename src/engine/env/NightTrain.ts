@@ -21,7 +21,7 @@ export class NightTrain extends Environment {
   private blocks: Buildings[] = []; private lights!: LightPoints; private traffic!: LightPoints; private mastLamp!: THREE.MeshStandardMaterial; private signs: THREE.Mesh[] = []; private steam!: THREE.Mesh;
 
   async build() {
-    this.seat = { pos: new THREE.Vector3(0.24, 1.2, 0.62), yaw: 0.62, pitch: -0.1, minPitch: -1.05, maxPitch: 0.8 }; this.probe = new THREE.Vector3(0, 1.3, 0); this.exteriorEnv = 0.6;
+    this.seat = { pos: new THREE.Vector3(0.24, 1.2, 0.62), yaw: 0.84, pitch: -0.15, minPitch: -1.05, maxPitch: 0.8 }; this.probe = new THREE.Vector3(0, 1.3, 0); this.exteriorEnv = 0.6;
     await Promise.all([this.compartment(), this.landscape()]); const a = this.ctx.audio;
     this.controls = [
       { id: 'lamp', label: 'Table lamp', icon: 'Lamp', group: 'Lighting', kind: 'range', min: 0, max: 1.4, value: 0.9, apply: (v, u) => { if (u && (v === 0) !== (this.lampT === 0)) a.sfx('switch', -0.4); this.lampT = v; } },
@@ -63,8 +63,8 @@ export class NightTrain extends Environment {
     // folding table under the window
     const table = k.box([0.62, 0.028, 0.72], 'wood_walnut', [X0 + 0.32, 0.745, -0.06], [0, 0, 0], 0.012); table.receiveShadow = true; k.box([0.635, 0.012, 0.735], 'brass', [X0 + 0.32, 0.737, -0.06], [0, 0, 0], 0.005); k.cyl(0.02, 0.03, 0.72, 'brass', [X0 + 0.36, 0.37, -0.06]); k.cyl(0.13, 0.14, 0.02, 'brass', [X0 + 0.36, 0.012, -0.06]);
     // tablet on its folio, with a slim keyboard
-    const g = new THREE.Group(); g.position.set(-0.68, 0.76, -0.04); g.rotation.y = 0.66; this.interior.add(g); const w = 0.33, h = (w * 9) / 16, tilt = 0.24; const lid = new THREE.Group(); lid.position.set(0, 0.012, -0.06); lid.rotation.x = -tilt; g.add(lid); k.box([w + 0.022, h + 0.026, 0.008], 'metal_satin', [0, h / 2 + 0.012, -0.005], [0, 0, 0], 0.004, lid); k.box([w + 0.016, h + 0.02, 0.002], 'plastic_gloss', [0, h / 2 + 0.012, 0], [0, 0, 0], 0.0009, lid); k.box([w * 0.72, h * 0.62, 0.004], 'leather_cognac', [0, h * 0.28, -0.05], [0.55, 0, 0], 0.002, lid); k.box([w + 0.02, 0.008, 0.13], 'leather_cognac', [0, 0.003, 0.02], [0, 0, 0], 0.004, g); keys(k, g, [0, 0.0085, 0.02], w * 0.94, 0.09, 13, 5);
-    g.updateMatrixWorld(true); const c = lid.localToWorld(new THREE.Vector3(0, h / 2 + 0.012, 0.0022)); this.addScreen(c.toArray() as V3, [-tilt, 0.66, 0], w, { glow: 0.4, distance: 2.4 });
+    const g = new THREE.Group(); g.position.set(-0.68, 0.76, -0.04); g.rotation.y = 0.84; this.interior.add(g); const w = 0.33, h = (w * 9) / 16, tilt = 0.17; const lid = new THREE.Group(); lid.position.set(0, 0.012, -0.06); lid.rotation.x = -tilt; g.add(lid); k.box([w + 0.022, h + 0.026, 0.008], 'metal_satin', [0, h / 2 + 0.012, -0.005], [0, 0, 0], 0.004, lid); k.box([w + 0.016, h + 0.02, 0.002], 'plastic_gloss', [0, h / 2 + 0.012, 0], [0, 0, 0], 0.0009, lid); k.box([w * 0.72, h * 0.62, 0.004], 'leather_cognac', [0, h * 0.28, -0.05], [0.55, 0, 0], 0.002, lid); k.box([w + 0.02, 0.008, 0.13], 'leather_cognac', [0, 0.003, 0.02], [0, 0, 0], 0.004, g); keys(k, g, [0, 0.0085, 0.02], w * 0.94, 0.09, 13, 5);
+    g.updateMatrixWorld(true); const c = lid.localToWorld(new THREE.Vector3(0, h / 2 + 0.012, 0.0022)); this.addScreen(c.toArray() as V3, [-tilt, 0.84, 0], w, { glow: 0.4, distance: 2.4 });
     this.steam = createSteam(A, 0.07, 0.2); this.steam.position.set(-0.95, 0.84, 0.2); this.interior.add(this.steam); const bk = new THREE.Group(); bk.position.set(0.45, 0.5, -0.72); bk.rotation.y = 0.4; this.interior.add(bk); k.box([0.13, 0.02, 0.19], A.mat('linen_cream', false, { color: '#27424f' }), [0, 0.01, 0], [0, 0, 0], 0.004, bk); k.box([0.122, 0.014, 0.182], A.mat('linen_cream'), [0.002, 0.011, 0], [0, 0, 0], 0.002, bk);
     // light
     this.lamps = [shadeLamp(k, [-0.9, 0.76, -0.34], { h: 0.32, r: 0.085, k: 0.85, base: 'brass', shadow: q.detail > 1 ? 512 : 0 })]; this.fill = pointLight(k, '#ffcb98', [0.25, 1.95, 0.1], 1.7, 4, 0, 1.3);

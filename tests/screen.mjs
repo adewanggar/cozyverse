@@ -7,7 +7,18 @@ await Promise.all(ids.map(async (id) => {
   const c = await b.newContext({ viewport: { width: 390, height: 700 }, screen: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0 Mobile/15E148 Safari/604.1' });
   const p = await c.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); await p.goto(`${BASE}?debug`); await p.locator(`[data-loc="${id}"]`).tap(); await p.waitForFunction(() => window.__cozy?.store.getState().phase === 'ready', null, { timeout: 45000 });
   await p.evaluate((g) => { const f = document.createElement('iframe'); f.srcdoc = g; document.querySelector('.cozy-player').append(f); document.querySelector('.cozy-screen').dataset.has = '1'; window.__cozy.store.getState().set({ hint: false }); }, GRID);
-  const m = () => p.evaluate(() => { const e = window.__cozy.engine, s = e.env.screen; const P = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]].map(([u, v]) => { const q = s.pos.clone().set(u * s.width, (v * s.width * 9) / 16, 0).applyQuaternion(s.quat).add(s.pos).project(e.rig.camera); return [(q.x / 2 + 0.5) * innerWidth, (-q.y / 2 + 0.5) * innerHeight].map(Math.round); }); const r = document.querySelector('.cozy-screen'), c = document.querySelector('.cozy-canvas').getBoundingClientRect(); return JSON.stringify({ quad: P, css: getComputedStyle(r).transform, el: [r.offsetWidth, r.offsetHeight], canvas: [c.x, c.y, c.width, c.height], win: [innerWidth, innerHeight] }); });
-  await p.waitForTimeout(3600); console.log(id, 'portrait ', await m()); await p.screenshot({ path: `${out}/s_${id}_p.png` });
-  await p.setViewportSize({ width: 728, height: 328 }); await p.waitForTimeout(1500); console.log(id, 'landscape', await m()); await p.screenshot({ path: `${out}/s_${id}_l.png` });
+  // tilt = steepest edge of the screen outline in degrees; off = furthest distance in px between the video's corners and the outline's
+  const m = () => p.evaluate(() => {
+    const e = window.__cozy.engine, s = e.env.screen, r = document.querySelector('.cozy-screen'), M = new DOMMatrix(getComputedStyle(r).transform), C = [[-0.5, 0.5], [0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]];
+    const q = C.map(([u, v]) => { const a = s.pos.clone().set(u * s.width, (v * s.width * 9) / 16, 0).applyQuaternion(s.quat).add(s.pos).project(e.rig.camera); return [(a.x / 2 + 0.5) * innerWidth, (-a.y / 2 + 0.5) * innerHeight]; });
+    const f = C.map(([u, v]) => { const a = M.transformPoint(new DOMPoint((u + 0.5) * r.offsetWidth, (0.5 - v) * r.offsetHeight)); return [a.x, a.y]; });
+    const deg = (a, b, up) => Math.abs(Math.atan2(up ? b[0] - a[0] : b[1] - a[1], up ? b[1] - a[1] : b[0] - a[0]) * 57.3), xs = q.map((a) => a[0]), ys = q.map((a) => a[1]);
+    return { tilt: +Math.max(deg(q[0], q[1]), deg(q[3], q[2]), deg(q[0], q[3], 1), deg(q[1], q[2], 1)).toFixed(2), off: +Math.max(...q.map((a, i) => Math.hypot(a[0] - f[i][0], a[1] - f[i][1]))).toFixed(1), x: [Math.min(...xs), Math.max(...xs)].map(Math.round), y: [Math.min(...ys), Math.max(...ys)].map(Math.round), of: [innerWidth, innerHeight] };
+  });
+  const shot = async (n) => { const r = await m(); if (r.tilt > 1 || r.off > 1.5) process.exitCode = 1; console.log(r.tilt > 1 || r.off > 1.5 ? 'CROOKED' : 'ok     ', id.padEnd(8), n.padEnd(8), JSON.stringify(r)); await p.screenshot({ path: `${out}/s_${id}_${n}.png` }); };
+  await p.waitForTimeout(3600); await shot('portrait');
+  await p.setViewportSize({ width: 728, height: 328 }); await p.waitForTimeout(1500); await shot('rotated');
+  await p.evaluate(() => { const e = window.__cozy.engine; e.rig.setSeat(e.env.seat); e.rig.intro = 1; }); await p.waitForTimeout(500); await shot('land');
+  await p.evaluate(() => { const e = window.__cozy.engine; e.rig.focusOn(e.env.screen); }); await p.waitForTimeout(2200); await shot('focus');
+  await p.evaluate(() => window.__cozy.engine.rig.unfocus()); await p.waitForTimeout(2200); await shot('after');
 })); await b.close();

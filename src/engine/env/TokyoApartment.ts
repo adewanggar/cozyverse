@@ -17,7 +17,7 @@ export class TokyoApartment extends Environment {
   private blocks!: Buildings; private lights!: LightPoints; private traffic!: LightPoints; private beacons!: LightPoints; private signs: THREE.Mesh[] = []; private tower!: THREE.MeshStandardMaterial;
 
   async build() {
-    this.seat = { pos: new THREE.Vector3(0, 1.22, 0.12), yaw: 0.02, pitch: -0.04, minPitch: -1.1, maxPitch: 0.8 }; this.probe = new THREE.Vector3(0, 1.4, 0.4); this.exteriorEnv = 0.5;
+    this.seat = { pos: new THREE.Vector3(0, 1.22, 0.12), yaw: 0, pitch: -0.02, minPitch: -1.1, maxPitch: 0.8 }; this.probe = new THREE.Vector3(0, 1.4, 0.4); this.exteriorEnv = 0.5;
     this.city(); await this.room(); const a = this.ctx.audio;
     this.controls = [
       { id: 'led', label: 'LED colour', icon: 'Palette', group: 'Lighting', kind: 'color', value: LED[0].value, options: LED, apply: (v, u) => { this.ledCol.set(v); u && a.sfx('soft'); } },

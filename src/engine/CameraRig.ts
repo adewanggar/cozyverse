@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-export interface Seat { pos: THREE.Vector3; yaw: number; pitch: number; minPitch?: number; maxPitch?: number; /** Home direction on tall phone screens (default: turned toward the video screen). */ portraitYaw?: number }
+/** Home direction. Keep yaw and pitch equal to the video screen's own, so the picture is level (see tests/screen.mjs). */
+export interface Seat { pos: THREE.Vector3; yaw: number; pitch: number; minPitch?: number; maxPitch?: number; /** Slides the frame sideways without turning the head (tangent; [upright phone, wide]), so an off-centre screen is whole and still level. */ shift?: [number, number] }
 export interface ScreenPose { pos: THREE.Vector3; quat: THREE.Quaternion; width: number }
 const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -25,10 +26,10 @@ export class CameraRig {
   /** Pixels of the viewport covered by the video panel, so the screen can be centred in what is left. */
   panel = { right: 0, bottom: 0 };
   intro = 1;
-  private q1 = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private p1 = new THREE.Vector3(); private p2 = new THREE.Vector3(); private v = new THREE.Vector3();
+  private q1 = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private e = new THREE.Euler(0, 0, 0, 'YXZ'); private p1 = new THREE.Vector3(); private p2 = new THREE.Vector3();
 
   setSize(w: number, h: number) { this.vw = w; this.vh = h; this.aspect = w / h; }
-  setSeat(seat: Seat, screen?: ScreenPose) { let s = seat; if (screen && this.aspect < 0.8) { const to = Math.atan2(seat.pos.x - screen.pos.x, seat.pos.z - screen.pos.z); s = { ...seat, yaw: seat.portraitYaw ?? seat.yaw + wrap(to - seat.yaw) * 0.75 }; } this.seat = s; this.yaw = this.ty = s.yaw; this.pitch = this.tp = s.pitch; this.tz = this.zoom = 1; this.focus = this.focusTarget = 0; this.intro = 0; }
+  setSeat(s: Seat) { this.seat = s; this.yaw = this.ty = s.yaw; this.pitch = this.tp = s.pitch; this.tz = this.zoom = 1; this.focus = this.focusTarget = 0; this.intro = 0; }
   /** True while the view itself is changing, so the frame rate matters. */
   get moving() { return Math.abs(this.ty - this.yaw) + Math.abs(this.tp - this.pitch) + Math.abs(this.tz - this.zoom) + Math.abs(this.tfx - this.fx) + Math.abs(this.tfy - this.fy) > 0.002 || this.focus !== this.focusTarget || this.intro < 1; }
   get isFocused() { return this.focusTarget > 0; }
@@ -45,11 +46,10 @@ export class CameraRig {
   look(yaw: number, pitch: number, snap = false) { this.ty = snap ? yaw : this.yaw + wrap(yaw - this.yaw); this.tp = pitch; if (snap) { this.yaw = yaw; this.pitch = pitch; } }
   angles() { return { yaw: this.yaw, pitch: this.pitch, zoom: this.zoom, focus: this.focus }; }
   focusOn(p: ScreenPose) { this.focusPose = p; this.focusTarget = 1; this.tfx = this.tfy = this.fx = this.fy = 0; }
-  /** Leave focus looking at the screen from the seat, so the video stays in view. */
+  /** Leave focus for the home view, where the screen is in sight and level. */
   unfocus() {
     if (this.focusPose && this.focusTarget > 0) {
-      this.v.copy(this.focusPose.pos).sub(this.seat.pos); const y = Math.atan2(-this.v.x, -this.v.z);
-      this.ty = this.yaw = y; this.tp = this.pitch = THREE.MathUtils.clamp(Math.atan2(this.v.y, Math.hypot(this.v.x, this.v.z)) + 0.05, -0.9, 0.8);
+      this.ty = this.yaw = this.seat.yaw; this.tp = this.pitch = this.seat.pitch; this.tz = this.zoom = 1;
     }
     this.focusTarget = 0; this.tfx = this.tfy = 0;
   }
@@ -75,6 +75,7 @@ export class CameraRig {
       this.e.set(this.fy, this.fx, 0); this.q2.setFromEuler(this.e).premultiply(s.quat);
       this.p1.lerp(this.p2, f); this.q1.slerp(this.q2, f); fov += (ff - fov) * f;
     }
-    for (const c of [this.camera, this.extCamera]) { c.position.copy(this.p1); c.quaternion.copy(this.q1); c.fov = fov; c.aspect = this.aspect; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
+    const sh = (this.seat.shift?.[this.aspect < 1.2 ? 0 : 1] ?? 0) * (1 - f), ox = (sh * this.vh) / 2 / Math.tan((fov * Math.PI) / 360);
+    for (const c of [this.camera, this.extCamera]) { if (this.seat.shift) c.setViewOffset(this.vw, this.vh, ox, 0, this.vw, this.vh); else c.view = null; c.position.copy(this.p1); c.quaternion.copy(this.q1); c.fov = fov; c.aspect = this.aspect; c.updateProjectionMatrix(); c.updateMatrixWorld(); }
   }
 }

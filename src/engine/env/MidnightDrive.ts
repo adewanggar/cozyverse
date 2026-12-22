@@ -21,7 +21,7 @@ export class MidnightDrive extends Environment {
   exposure = { day: 1.0, night: 1.35 }; dof = 4.2;
 
   async build() {
-    this.seat = { pos: new THREE.Vector3(-0.385, 1.135, 0.1), yaw: -0.22, pitch: -0.13, minPitch: -1.05, maxPitch: 0.7 }; this.exteriorEnv = 0.7; this.probe = new THREE.Vector3(-0.1, 1.1, -0.1);
+    this.seat = { pos: new THREE.Vector3(-0.385, 1.135, 0.1), yaw: 0, pitch: -0.14, shift: [0.5, 0.32], minPitch: -1.05, maxPitch: 0.7 }; this.exteriorEnv = 0.7; this.probe = new THREE.Vector3(-0.1, 1.1, -0.1);
     await Promise.all([this.buildCar(), this.buildStreet()]); this.defineControls();
     this.ctx.audio.setScene({ engine: new THREE.Vector3(0.1, 0.7, -1.4), lofi: new THREE.Vector3(0, 0.95, -0.6), rain: new THREE.Vector3(-0.2, 1.7, -0.5), city: new THREE.Vector3(4, 1.5, -6) }, 0.75, 0.12);
   }
@@ -37,7 +37,9 @@ export class MidnightDrive extends Environment {
     car.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || !m.name.startsWith('glass')) return; m.material = m.name === 'glass_front' ? this.front : m.name === 'glass_back' ? rear : side; m.castShadow = false; if (m.name === 'glass_L') { this.paneL = m; this.paneY.copy(m.position); } this.hideInProbe.push(m); });
     this.ambMat = this.assets.mat('ambient', true); car.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.mat === 'ambient') m.material = this.ambMat; });
     const cl = car.getObjectByName('cluster') as THREE.Mesh | undefined; const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360; this.clusterTex = this.assets.own(new THREE.CanvasTexture(cv)); this.clusterTex.colorSpace = THREE.SRGBColorSpace; this.clusterTex.anisotropy = 8; this.clusterTex.flipY = false; if (cl) { const m = this.assets.own(new THREE.MeshBasicMaterial({ map: this.clusterTex, toneMapped: false })); m.color.setScalar(1.25); cl.material = m; cl.traverse((c) => { if ((c as THREE.Mesh).isMesh) (c as THREE.Mesh).material = m; }); }
-    this.addScreen([0, 0.9738, -0.5655], [-0.1396, 0, 0], 0.346, { glow: 0.16, distance: 1.9 });
+    // video monitor in the middle of the dashboard, square with it like the home view, so the picture is level
+    const sp: V3 = [0, 0.985, -0.545], mon = new THREE.Group(); mon.position.set(...sp); mon.rotation.x = -0.14; this.interior.add(mon); this.kit.box([0.372, 0.218, 0.016], 'plastic_gloss', [0, 0, -0.0095], [0, 0, 0], 0.012, mon); this.kit.box([0.376, 0.222, 0.01], 'metal_satin', [0, 0, -0.0145], [0, 0, 0], 0.013, mon); this.kit.box([0.12, 0.12, 0.06], 'plastic_black', [0, -0.06, -0.045], [0, 0, 0], 0.02, mon);
+    this.addScreen(sp, [-0.14, 0, 0], 0.346, { glow: 0.16, distance: 1.9 });
 
     // lights inside
     const q = this.ctx.quality; this.dome = new THREE.PointLight('#ffcf9a', 0, 3.4, 1.7); this.dome.position.set(0, 1.27, -0.12); if (q.detail > 1) { this.dome.castShadow = true; this.dome.shadow.mapSize.setScalar(Math.min(1024, q.shadow)); this.dome.shadow.camera.near = 0.03; this.dome.shadow.bias = -0.002; this.dome.shadow.radius = 5; } this.interior.add(this.dome);

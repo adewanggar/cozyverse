@@ -10,7 +10,7 @@ export class PlanarReflection {
   render(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera) {
     if (!this.enabled) return; const c = this.cam; this.p.setFromMatrixPosition(cam.matrixWorld);
     if (this.p.y <= this.height) return;
-    c.position.set(this.p.x, 2 * this.height - this.p.y, this.p.z); cam.getWorldDirection(this.look); this.look.y *= -1; c.up.set(0, 1, 0).applyQuaternion(cam.quaternion).reflect(this.n); c.lookAt(this.look.add(c.position)); c.near = cam.near; c.far = cam.far; c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.projectionMatrix.copy(cam.projectionMatrix);
+    c.position.set(this.p.x, 2 * this.height - this.p.y, this.p.z); cam.getWorldDirection(this.look); this.look.y *= -1; c.up.set(0, 1, 0).applyQuaternion(cam.quaternion).reflect(this.n); c.lookAt(this.look.add(c.position)); c.near = cam.near; c.far = cam.far; c.updateMatrixWorld(); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.projectionMatrix.copy(cam.projectionMatrix); c.projectionMatrix.elements[8] *= -1; /* the mirrored head has left and right swapped */
     this.matrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     // oblique near plane at the water line
     this.pl.setFromNormalAndCoplanarPoint(this.n, this.look.set(0, this.height, 0)).applyMatrix4(c.matrixWorldInverse); this.clip.set(this.pl.normal.x, this.pl.normal.y, this.pl.normal.z, this.pl.constant); const m = c.projectionMatrix.elements;

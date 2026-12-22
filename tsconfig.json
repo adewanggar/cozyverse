@@ -5,5 +5,5 @@
     "allowImportingTsExtensions": true, "noUnusedLocals": true, "noFallthroughCasesInSwitch": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src"]
 }

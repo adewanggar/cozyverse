@@ -15,7 +15,7 @@ export class RainyCamping extends Environment {
   private lantern!: THREE.PointLight; private flameMat!: THREE.MeshStandardMaterial; private lit = 1; private litK = 1; private fire!: Fire; private fireIn!: THREE.SpotLight; private fairy!: ReturnType<typeof stringLights>; private fairyT = 1; private fairyK = 1; private door = 1; private doorT = 1; private flaps: { m: THREE.Mesh; s: number }[] = []; private steam: THREE.Mesh[] = []; private splash!: Splashes; private wet = { uWet: { value: 1 }, uRainK: { value: 1 }, uTime: { value: 0 } }; private laptopOn = true;
 
   async build() {
-    this.seat = { pos: new THREE.Vector3(-0.08, 0.98, 0.82), yaw: 0.02, pitch: -0.16, minPitch: -1.1, maxPitch: 0.8 }; this.exteriorEnv = 0.7; this.interiorEnv = 0.9;
+    this.seat = { pos: new THREE.Vector3(-0.08, 0.98, 0.82), yaw: 0, pitch: -0.2, minPitch: -1.1, maxPitch: 0.8 }; this.exteriorEnv = 0.7; this.interiorEnv = 0.9;
     await Promise.all([this.tent(), this.forest()]); const a = this.ctx.audio;
     this.controls = [
       { id: 'lantern', label: 'Lantern', icon: 'Lamp', group: 'Lighting', kind: 'range', min: 0, max: 1.5, value: 1, apply: (v, u) => { if (u && (v === 0) !== (this.lit === 0)) a.sfx('switch'); this.lit = v; } },
@@ -44,7 +44,7 @@ export class RainyCamping extends Environment {
     await Promise.all([k.model('sleeping_bag', [-0.82, 0.02, 0.62], [0, 0.03, 0], 0.9), k.model('blanket', [0.42, 0.03, 0.72], [0, 0.5, 0], 0.72), k.model('pillow', [0.82, 0.14, 1.28], [0.95, -0.3, 0], 1, { pillow: 'pillow' }), k.model('pillow', [0.42, 0.13, 1.42], [1.05, 0.2, 0], 0.92, { pillow: 'pillow2' }), k.model('backpack', [1.02, 0.02, -0.62], [0, 2.5, 0], 0.92), k.model('guitar', [0.98, 0.03, 0.3], [0, 0.22, 0], 1), k.model('kettle', [0.52, 0.335, -0.66], [0, 2.4, 0], 0.95), k.model('lantern', [-0.78, 0.2, -0.42], [0, 0.4, 0], 1.12)]);
     // crate table with the laptop
     for (let i = 0; i < 4; i++) k.box([0.96, 0.022, 0.128], 'wood_light', [0.12, 0.322, -0.72 + i * 0.134], [0, 0, 0], 0.004, undefined); for (const x of [-0.32, 0.56]) { k.box([0.03, 0.30, 0.5], 'wood_light', [x, 0.16, -0.52], [0, 0, 0], 0.004); } for (const y of [0.08, 0.2]) k.box([0.9, 0.09, 0.018], 'wood_light', [0.12, y, -0.28], [0, 0, 0], 0.004);
-    const lp = laptop(k, [0.06, 0.334, -0.5], 0.0, 0.3, 0.4); this.addScreen(lp.center.toArray() as V3, lp.rot, lp.width, { glow: 0.55, distance: 2.6 });
+    const lp = laptop(k, [0.06, 0.334, -0.5], 0.0, 0.22, 0.4); this.addScreen(lp.center.toArray() as V3, lp.rot, lp.width, { glow: 0.55, distance: 2.6 });
     const mug = await k.model('mug', [0.45, 0.334, -0.4], [0, -0.7, 0], 1.0); void mug; const st = createSteam(A, 0.09, 0.26); st.position.set(0.45, 0.415, -0.4); this.interior.add(st); this.steam.push(st); k.box([0.2, 0.2, 0.2], 'wood_dark', [-0.78, 0.1, -0.42], [0, 0.3, 0], 0.008); k.books(-0.1, 0.1, 0, 0, 0.13, 4, k.box([0.001, 0.001, 0.001], 'plastic_black', [-0.5, 0.045, 0.02], [0, 0.4, -Math.PI / 2], 0));
     // light
     const q = this.ctx.quality; this.lantern = pointLight(k, '#ffb262', [-0.78, 0.36, -0.42], 1.25, 5.5, q.detail > 1 ? q.shadow : 0, 1.5); this.flameMat = A.own(new THREE.MeshStandardMaterial({ color: '#000', emissive: '#ffb04a', emissiveIntensity: 9 })); const fl = k.lathe([[0, 0], [0.011, 0.008], [0.012, 0.022], [0.005, 0.046], [0, 0.056]], this.flameMat, [-0.78, 0.305, -0.42]); fl.castShadow = false; this.interior.traverse((o) => { if ((o as THREE.Mesh).userData?.mat === 'glass_lamp') o.castShadow = false; });

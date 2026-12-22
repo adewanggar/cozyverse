@@ -44,7 +44,7 @@ export class ScreenLayer {
   render(cam: THREE.PerspectiveCamera) {
     if (!this.renderer) { this.renderFlat(cam); return; }
     this.camera.position.setFromMatrixPosition(cam.matrixWorld).multiplyScalar(MM); this.camera.quaternion.copy(cam.quaternion);
-    this.camera.projectionMatrix.copy(cam.projectionMatrix); this.camera.projectionMatrixInverse.copy(cam.projectionMatrixInverse); this.camera.updateMatrixWorld();
+    this.camera.projectionMatrix.copy(cam.projectionMatrix); this.camera.projectionMatrixInverse.copy(cam.projectionMatrixInverse); this.camera.view = cam.view; this.camera.updateMatrixWorld();
     this.renderer.render(this.scene, this.camera);
   }
   /** Closest 2D parallelogram to the projected screen, grown just enough to cover the hole in the canvas. */

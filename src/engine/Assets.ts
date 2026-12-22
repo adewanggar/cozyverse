@@ -43,6 +43,9 @@ export const MATERIALS: Record<string, MatDef> = {
   needles: { alpha: 'cutout', set: 'needles', side: 'double', rough: 0.9, translucent: 0.35 }, foliage: { alpha: 'cutout', set: 'leaves', side: 'double', rough: 0.75, translucent: 0.6 },
 };
 
+/** Content stamps written by vite.config.ts. */
+declare const __MODELS__: Record<string, string>;
+
 /** Owns every GPU resource of one location. `dispose()` releases all of it. */
 export class Assets {
   private textures = new Map<string, Promise<THREE.Texture>>();
@@ -103,7 +106,7 @@ export class Assets {
 
   /** Load a GLB and give each mesh its named material (with baked vertex AO when present). */
   async model(name: string, swap: Record<string, string> = {}): Promise<THREE.Group> {
-    const g = await this.job(this.loader.loadAsync(`${import.meta.env.BASE_URL}models/${this.lite ? 'lite/' : ''}${name}.glb`));
+    const f = `${this.lite ? 'lite/' : ''}${name}`; const g = await this.job(this.loader.loadAsync(`${import.meta.env.BASE_URL}models/${f}.glb?v=${__MODELS__[f] ?? 0}`));
     g.scene.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh) return; if (o.parent && o.parent !== g.scene && !(o.parent as THREE.Mesh).isMesh && o.parent.name && o.parent.children.length === 1) o.name = o.parent.name; const old = m.material as THREE.Material; const id = swap[old.name] ?? old.name; old.dispose();
       // wind shaders work in metres, so swaying foliage must not stay in packed integer units

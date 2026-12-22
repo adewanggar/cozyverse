@@ -30,10 +30,7 @@ def interior():
         rbox('vent_tab', (.012, .012, .012), (cx, y - .010, z), 'metal_satin', r=.003)
     rbox('glovebox', (.40, .020, .15), (-.37, .578, .722), 'leather_cognac', r=.012, seg=4, rot=(12, 0, 0))
     rbox('glove_btn', (.05, .01, .012), (-.37, .562, .785), 'metal_satin', r=.004, rot=(12, 0, 0))
-    # floating displays
-    rbox('screen_back', (.372, .016, .218), (0, .575, .972), 'plastic_gloss', r=.012, seg=4, rot=(-8, 0, 0))
-    rbox('screen_rim', (.376, .010, .222), (0, .580, .972), 'metal_satin', r=.013, seg=4, rot=(-8, 0, 0))
-    rbox('screen_stand', (.12, .06, .10), (0, .615, .93), 'plastic_black', r=.02)
+    # floating driver display (the video monitor is built in MidnightDrive.ts so it can face the seat)
     rbox('cluster_back', (.30, .016, .115), (.37, .60, .975), 'plastic_gloss', r=.012, seg=4, rot=(-10, 0, 0))
     rbox('cluster_stand', (.14, .05, .06), (.37, .63, .935), 'plastic_black', r=.015)
     c = rbox('cluster', (.284, .001, .10), (0, 0, 0), 'cluster', r=0, keep=True)
