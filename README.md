@@ -26,18 +26,18 @@ Geser untuk melihat, scroll atau cubit untuk zoom, ketuk dua kali di area kosong
 
 ## Kualitas dan HP
 
-Kualitas dipilih otomatis saat pertama dibuka dan bisa diubah di Settings.
+Kualitas dipilih otomatis saat pertama dibuka (HP selalu mulai dari Low) dan bisa diubah di Settings.
 
 | | Low / Medium (HP) | High / Ultra (desktop) |
 | --- | --- | --- |
 | Model | `public/models/lite`, disederhanakan | `public/models` |
 | Tekstur | setengah resolusi, tanpa peta roughness | 1024 px, PBR lengkap |
 | Material | tanpa lapisan clearcoat/sheen | lengkap |
-| Batas laju | 60 fps, supaya hemat baterai | mengikuti layar |
+| Batas laju | sekitar 60 fps saat bergerak, 30 fps saat diam | mengikuti layar |
 
-Terukur di emulasi HP 390x844 preset Low: 26 sampai 185 ribu segitiga dan 50 sampai 97 draw call per frame. Preset Medium (dipilih otomatis di HP kelas atas), diukur di lima lokasi selain Ocean Retreat: 68 sampai 354 ribu segitiga dan 78 sampai 224 draw call. Angka ini dari emulasi di PC, belum dari HP fisik. Unduhan sekitar 0,6 MB untuk halaman depan dan 2,0 sampai 2,4 MB untuk lokasi pertama.
+Terukur di emulasi HP 390x844 preset Low: 26 sampai 185 ribu segitiga dan 50 sampai 97 draw call per frame. Preset Medium, diukur di lima lokasi selain Ocean Retreat: 68 sampai 354 ribu segitiga dan 78 sampai 224 draw call. Angka ini dari emulasi di PC, belum dari HP fisik. Unduhan sekitar 0,6 MB untuk halaman depan dan 2,0 sampai 2,4 MB untuk lokasi pertama.
 
-Mesh diam yang bermaterial sama digabung otomatis (`src/engine/merge.ts`). Resolusi turun sendiri bila fps di bawah 47.
+Mesh diam yang bermaterial sama digabung otomatis (`src/engine/merge.ts`). Resolusi turun sendiri bila perangkat tidak sanggup.
 
 ## Struktur
 
@@ -64,7 +64,7 @@ tests/         unit, e2e, alat ukur
 
 ## YouTube
 
-- Memakai YouTube IFrame Player API resmi. Iframe ditempatkan dengan CSS3DRenderer di belakang kanvas transparan, sehingga benda di depan layar tetap menutupinya. Iframe dibuat sekali dan tidak pernah dipindah, jadi video tidak mengulang saat kamera bergerak atau lokasi berganti.
+- Memakai YouTube IFrame Player API resmi. Iframe ditempatkan di belakang kanvas transparan (CSS3DRenderer di Chrome, Edge, dan Firefox desktop; transform 2D di perangkat sentuh dan Safari, karena di sana video dalam transform 3D bisa tampil hitam), sehingga benda di depan layar tetap menutupinya. Iframe dibuat sekali dan tidak pernah dipindah, jadi video tidak mengulang saat kamera bergerak atau lokasi berganti.
 - Bila pemilik video melarang embed, jaringan memblokir YouTube, atau browser menahan autoplay, aplikasi menampilkan pesan yang jelas.
 - Tes otomatis mengganti YouTube dengan tiruan. Tes itu membuktikan logika integrasi, bukan pemutaran YouTube yang sebenarnya.
 - Daftar rekomendasi ada di `src/config/videos.ts`. Pemilik video bisa mencabut izin embed kapan saja.

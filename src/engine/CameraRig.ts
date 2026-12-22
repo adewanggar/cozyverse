@@ -29,6 +29,8 @@ export class CameraRig {
 
   setSize(w: number, h: number) { this.vw = w; this.vh = h; this.aspect = w / h; }
   setSeat(seat: Seat, screen?: ScreenPose) { let s = seat; if (screen && this.aspect < 0.8) { const to = Math.atan2(seat.pos.x - screen.pos.x, seat.pos.z - screen.pos.z); s = { ...seat, yaw: seat.portraitYaw ?? seat.yaw + wrap(to - seat.yaw) * 0.75 }; } this.seat = s; this.yaw = this.ty = s.yaw; this.pitch = this.tp = s.pitch; this.tz = this.zoom = 1; this.focus = this.focusTarget = 0; this.intro = 0; }
+  /** True while the view itself is changing, so the frame rate matters. */
+  get moving() { return Math.abs(this.ty - this.yaw) + Math.abs(this.tp - this.pitch) + Math.abs(this.tz - this.zoom) + Math.abs(this.tfx - this.fx) + Math.abs(this.tfy - this.fy) > 0.002 || this.focus !== this.focusTarget || this.intro < 1; }
   get isFocused() { return this.focusTarget > 0; }
   get focusAmount() { return this.focus; }
   get baseFov() { return this.aspect < 0.8 ? 78 : this.aspect < 1.2 ? 68 : 60; }

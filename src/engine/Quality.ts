@@ -12,9 +12,11 @@ export const QUALITY: Record<QualityId, QualitySpec> = {
   ultra: { dpr: 2, msaa: 4, shadow: 4096, ao: true, bloom: true, extScale: 1, particles: 1.6, reflection: 0.75, env: 256, aniso: 16, bokehTaps: 24, detail: 3, lite: false },
 };
 
+export const isMobile = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
+
 /** Best first guess from the GPU string, core count and device type. */
 export function detectQuality(): QualityId {
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
+  const mobile = isMobile();
   let gpu = '';
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
@@ -25,7 +27,7 @@ export function detectQuality(): QualityId {
     }
   } catch { /* fall through to the safe default */ }
   if (/SwiftShader|llvmpipe|Basic Render/i.test(gpu)) return 'low';
-  if (mobile) return /Apple|Adreno \(TM\) [78]|Mali-G7[1-9]/i.test(gpu) ? 'medium' : 'low';
+  if (mobile) return 'low'; // smooth and cool first; Medium stays available in Settings
   if (/RTX|RX [67]\d{3}|Apple M[2-9]|Apple M\d+ (Pro|Max)/i.test(gpu)) return 'high';
   if (/GTX 1[06]|GTX 9|RX 5|Apple/i.test(gpu)) return 'high';
   if (/Intel/i.test(gpu)) return /Arc|Iris/i.test(gpu) ? 'medium' : 'low';

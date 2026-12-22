@@ -56,8 +56,8 @@ export class PostPipeline {
     this.quad.frustumCulled = false; this.scene.add(this.quad);
     this.bgMat = pass(`#define TAPS ${q.bokehTaps}\n${BOKEH_GLSL}
       uniform sampler2D tOut; uniform vec2 uRes; uniform float uBlur, uGain; varying vec2 vUv;
-      void main(){ gl_FragColor = vec4(outsideDisc(tOut, vUv, uBlur, uRes) * uGain, 1.0); }`, { uGain: { value: 1 }, tOut: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uBlur: { value: 3 } });
-    this.background = new THREE.Mesh(tri, this.bgMat); this.background.frustumCulled = false; this.background.renderOrder = -1e6; this.background.raycast = () => {};
+      void main(){ gl_FragColor = vec4(outsideDisc(tOut, vUv, uBlur, uRes) * uGain, 1.0); }`, { uGain: { value: 1 }, tOut: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uBlur: { value: 3 } }, { depthTest: true, vertexShader: VERT.replace('0.0, 1.0); }', '1.0, 1.0); }') });
+    this.background = new THREE.Mesh(tri, this.bgMat); this.background.frustumCulled = false; this.background.renderOrder = 1e6; /* last of the opaque things, at the far plane: only pixels nothing else covers pay for the blur */ this.background.raycast = () => {};
 
     this.aoMat = pass(/* glsl */ `
       uniform sampler2D tDepth; uniform mat4 uInv; uniform mat4 uProj; uniform vec2 uRes; varying vec2 vUv;
@@ -124,19 +124,19 @@ export class PostPipeline {
     this.width = w; this.height = h; this.disposeTargets();
     const hf = { type: THREE.HalfFloatType, format: THREE.RGBAFormat } as const;
     const ew = Math.floor(w * this.q.extScale), eh = Math.floor(h * this.q.extScale);
-    this.ext = new THREE.WebGLRenderTarget(ew, eh, { ...hf, samples: this.q.msaa, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
-    this.int = new THREE.WebGLRenderTarget(w, h, { ...hf, samples: this.q.msaa, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
-    const a = () => new THREE.WebGLRenderTarget(w >> 1, h >> 1, { depthBuffer: false });
+    this.ext = new THREE.WebGLRenderTarget(ew, eh, { ...hf, samples: this.q.msaa, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, resolveDepthBuffer: false });
+    this.int = new THREE.WebGLRenderTarget(w, h, { ...hf, samples: this.q.msaa, ...(this.q.ao ? { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) } : { resolveDepthBuffer: false }) });
+    const aw = this.q.ao ? w >> 1 : 1, ah = this.q.ao ? h >> 1 : 1, a = () => new THREE.WebGLRenderTarget(aw, ah, { depthBuffer: false });
     this.aoRT = a(); this.aoRT2 = a();
-    let bw = w >> 1, bh = h >> 1;
-    for (let i = 0; i < 6 && Math.min(bw, bh) > 4; i++) { const o = { ...hf, depthBuffer: false }; this.down.push(new THREE.WebGLRenderTarget(bw, bh, o)); this.up.push(new THREE.WebGLRenderTarget(bw, bh, o)); bw >>= 1; bh >>= 1; }
+    const first = this.q.lite ? 2 : 1; let bw = w >> first, bh = h >> first;
+    for (let i = 0; i < (this.q.lite ? 5 : 6) && Math.min(bw, bh) > 4; i++) { const o = { ...hf, depthBuffer: false }; this.down.push(new THREE.WebGLRenderTarget(bw, bh, o)); this.up.push(new THREE.WebGLRenderTarget(bw, bh, o)); bw >>= 1; bh >>= 1; }
     this.bgMat.uniforms.tOut.value = this.ext.texture; this.bgMat.uniforms.uRes.value.set(ew, eh);
   }
   private blit(m: THREE.ShaderMaterial, rt: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.renderer.setRenderTarget(rt); this.renderer.render(this.scene, this.cam); }
 
-  render(exterior: THREE.Scene, interior: THREE.Scene, extCam: THREE.PerspectiveCamera, cam: THREE.PerspectiveCamera, time: number) {
+  render(exterior: THREE.Scene, interior: THREE.Scene, extCam: THREE.PerspectiveCamera, cam: THREE.PerspectiveCamera, time: number, keepExterior = false) {
     const r = this.renderer; r.autoClear = true;
-    r.setRenderTarget(this.ext); r.render(exterior, extCam);
+    if (!keepExterior) { r.setRenderTarget(this.ext); r.render(exterior, extCam); }
     if (this.background.parent !== interior) interior.add(this.background);
     r.setRenderTarget(this.int); r.render(interior, cam);
     const f = this.finalMat.uniforms;
@@ -148,7 +148,7 @@ export class PostPipeline {
     }
     f.uAO.value = this.q.ao ? 1 : 0;
     let src: THREE.WebGLRenderTarget = this.int; const d = this.downMat.uniforms;
-    this.down.forEach((rt, i) => { d.t.value = src.texture; d.e.value.set(1 / src.width, 1 / src.height); d.uFirst.value = i === 0 ? 1 : 0; this.blit(this.downMat, rt); src = rt; });
+    this.down.forEach((rt, i) => { d.t.value = src.texture; const wide = i === 0 && this.q.lite ? 2 : 1; d.e.value.set(wide / src.width, wide / src.height); d.uFirst.value = i === 0 ? 1 : 0; this.blit(this.downMat, rt); src = rt; });
     const u = this.upMat.uniforms;
     for (let i = this.down.length - 2; i >= 0; i--) { const s = i === this.down.length - 2 ? this.down[i + 1] : this.up[i + 1]; u.t.value = s.texture; u.tAdd.value = this.down[i].texture; u.e.value.set(1 / s.width, 1 / s.height); this.blit(this.upMat, this.up[i]); }
     f.tCol.value = this.int.texture; f.tBloom.value = this.up[0].texture; f.uExp.value = this.exposure; f.uFade.value = this.fade; f.uBloom.value = 0.085 * this.bloom; f.uTime.value = time; f.uRes.value.set(this.width, this.height);

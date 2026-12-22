@@ -20,12 +20,12 @@ export class Engine {
   private post!: PostPipeline; private q!: QualitySpec; private raf = 0; private last = 0; private time = 0; private running = false; private token = 0; private unsub: (() => void)[] = []; private ro: ResizeObserver;
   private pmrem: THREE.PMREMGenerator; private probe: { cubeExt: THREE.WebGLCubeRenderTarget; cubeInt: THREE.WebGLCubeRenderTarget; ext?: THREE.WebGLRenderTarget; int?: THREE.WebGLRenderTarget } | null = null; private probeAt = 0; private probeLeft = 0;
   private ray = new THREE.Raycaster(); private pointer = { x: 0, y: 0, inside: false, touch: false }; private drag: { id: number; x: number; y: number; sx: number; sy: number; moved: boolean; t: number } | null = null; private pinch = 0; private touches = new Map<number, { x: number; y: number }>(); private lastTap = 0;
-  private fadeTarget = 0; private scale = 1; private frames = { n: 0, t: 0, bad: 0, good: 0 }; private lost = false; private tapTimer = 0; private tick = 0;
+  private fadeTarget = 0; private scale = 1; private frames = { n: 0, t: 0, bad: 0, good: 0 }; private lost = false; private tapTimer = 0; private tick = 0; private lastTick = 0; private refresh = 16.7; private skipped = 0; private busy = true;
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance', stencil: false });
     const r = this.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setClearColor(0x000000, 1); r.info.autoReset = false; r.domElement.className = 'cozy-canvas'; r.toneMapping = THREE.NoToneMapping; r.debug.checkShaderErrors = import.meta.env.DEV;
-    this.screen = new ScreenLayer(youtube.element); host.append(this.screen.renderer.domElement, r.domElement); this.pmrem = new THREE.PMREMGenerator(r); this.applyQuality();
+    this.screen = new ScreenLayer(youtube.element); host.append(this.screen.domElement, r.domElement); this.pmrem = new THREE.PMREMGenerator(r); this.applyQuality();
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host); this.bindInput();
     r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; useStore.getState().set({ phase: 'error', error: 'The graphics driver reset. Reload the page to continue, or lower the graphics quality first.' }); });
     this.unsub.push(useStore.subscribe((s, p) => {
@@ -107,7 +107,13 @@ export class Engine {
   }
 
   // ---- frame ---------------------------------------------------------------------------------
-  start() { if (this.running) return; this.running = true; this.last = performance.now(); const f = (t: number) => { if (!this.running) return; this.raf = requestAnimationFrame(f); if (this.q.lite && t - this.last < 14) return; /* 60 fps is plenty on a 90-120 Hz phone and saves battery */ this.frame(t); }; this.raf = requestAnimationFrame(f); }
+  start() { if (this.running) return; this.running = true; this.last = performance.now(); const f = (t: number) => { if (!this.running) return; this.raf = requestAnimationFrame(f); if (!this.due(t)) return; this.frame(t); }; this.raf = requestAnimationFrame(f); }
+  /** Phones draw about 60 fps while the view moves and about 30 while it rests, whatever the display's refresh rate. */
+  private due(t: number) {
+    const gap = t - this.lastTick; this.lastTick = t; if (document.fullscreenElement instanceof HTMLIFrameElement) return false; if (gap > 3 && gap < 60) this.refresh = Math.min(this.refresh * 1.01, gap); if (!this.q.lite) return true;
+    const busy = !!this.drag || this.touches.size > 0 || this.rig.moving || this.fadeTarget - this.post.fade > 0.02; if (busy !== this.busy) { this.busy = busy; this.frames.n = this.frames.t = 0; }
+    const budget = busy ? 16.7 : 33.4, every = Math.max(1, Math.floor(budget / this.refresh + 0.35)); if (++this.skipped < every && t - this.last < budget - 2) return false; /* never skip when the phone is already behind */ this.skipped = 0; return true;
+  }
   stop() { this.running = false; cancelAnimationFrame(this.raf); this.renderer.setRenderTarget(null); this.renderer.clear(); }
   private capture() {
     const env = this.env!, p = this.probe!, r = this.renderer; const at = env.probe ?? env.seat.pos; const vis = env.hideInProbe.map((o) => o.visible); env.hideInProbe.forEach((o) => (o.visible = false)); this.post.background.visible = false; const old = [p.ext, p.int]; const gm = env.glassMats.map((m) => m.visible); env.glassMats.forEach((m) => (m.visible = false));
@@ -120,13 +126,15 @@ export class Engine {
     atm.update(dt); this.rig.update(dt, t); const px = this.post.height / ((this.rig.camera.fov * Math.PI) / 180); env.update(dt, t, this.rig.camera, px); this.rig.shake.copy(env.headShake); this.rig.roll = env.headRoll; this.post.fade += (this.fadeTarget - this.post.fade) * (1 - Math.exp(-dt * (this.fadeTarget ? 1.6 : 6))); if (warm) this.post.fade = 0;
     const d = Math.max(atm.v.day, 0); this.post.exposure = env.exposure.night + (env.exposure.day - env.exposure.night) * Math.min(1, d * 1.25); this.post.bgMat.uniforms.uBlur.value = env.dof; this.post.bgMat.uniforms.uGain.value = env.outsideGain + (1 - env.outsideGain) * Math.min(1, d * 1.25);
     if (env.dirty || atm.changing) { this.probeLeft = Math.max(this.probeLeft, 2); env.dirty = false; } if (this.probeLeft > 0 && (warm || t - this.probeAt > 0.35)) { this.capture(); this.probeAt = t; this.probeLeft--; }
-    if (!this.q.lite || this.tick++ % 2 === 0) env.reflection?.render(this.renderer, env.exterior, this.rig.extCamera); for (const m of env.glassMats) { m.uniforms.tOut.value = this.post.ext.texture; m.uniforms.uRes.value.set(this.post.ext.width, this.post.ext.height); }
-    this.post.render(env.exterior, env.interior, this.rig.extCamera, this.rig.camera, t); this.screen.render(this.rig.camera); const a = this.audio; a.heavy = THREE.MathUtils.clamp((atm.rain - 0.4) / 0.6, 0, 1); a.day = atm.v.day; a.update(this.rig.camera, atm.v.storm, t); if (!warm) { this.updateHover(); this.measure(raw); }
+    if (this.tick++ % 2 === 0 || !this.q.lite) env.reflection?.render(this.renderer, env.exterior, this.rig.extCamera); for (const m of env.glassMats) { m.uniforms.tOut.value = this.post.ext.texture; m.uniforms.uRes.value.set(this.post.ext.width, this.post.ext.height); }
+    const rest = this.q.lite && !warm && !this.busy && this.rig.isFocused && env.id !== 'train' && this.tick % 2 === 0; /* watching: the blurred view outside needs half the updates */ this.post.render(env.exterior, env.interior, this.rig.extCamera, this.rig.camera, t, rest); this.screen.render(this.rig.camera); const a = this.audio; a.heavy = THREE.MathUtils.clamp((atm.rain - 0.4) / 0.6, 0, 1); a.day = atm.v.day; a.update(this.rig.camera, atm.v.storm, t); if (!warm) { this.updateHover(); this.measure(raw); }
   }
   /** Dynamic resolution keeps the frame rate up before anything looks slow. */
   private measure(raw: number) {
-    const f = this.frames; if (raw > 0.5) { f.n = f.t = 0; return; } f.n++; f.t += raw; if (f.t < 1) return; const fps = f.n / f.t; f.n = f.t = 0; const s = useStore.getState(); if (s.prefs.fps) s.set({ stats: { fps: Math.round(fps), scale: this.scale } }); else if (s.stats) s.set({ stats: null }); if (!s.prefs.adaptive || document.hidden || !document.hasFocus()) return;
-    if (fps < 47) { f.bad++; f.good = 0; } else if (fps > 57) { f.good++; f.bad = 0; } else f.bad = f.good = 0; if (f.bad >= 3 && this.scale > 0.56) { this.scale = Math.max(0.55, this.scale - 0.12); f.bad = 0; this.resize(); } else if (f.good >= 14 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); f.good = 0; this.resize(); }
+    const f = this.frames; if (raw > 0.5) { f.n = f.t = 0; return; } f.n++; f.t += raw; if (f.t < 1) return; const fps = f.n / f.t; f.n = f.t = 0; const s = useStore.getState(); if (s.prefs.fps) s.set({ stats: { fps: Math.round(fps), scale: this.scale } }); else if (s.stats) s.set({ stats: null }); if (!s.prefs.adaptive || document.hidden || (!this.q.lite && !document.hasFocus())) return;
+    // Phones: judge resting frames against 30. While moving, a steady 30 is the iPhone low power mode, not a slow GPU.
+    const slow = !this.q.lite ? fps < 47 : this.busy ? fps < 42 && Math.abs(fps - 30) > 1.5 : fps < 25, fast = fps > (this.q.lite ? 55 : 57);
+    if (slow) { f.bad++; f.good = 0; } else if (fast) { f.good++; f.bad = 0; } else f.bad = f.good = 0; if (f.bad >= 3 && this.scale > 0.56) { this.scale = Math.max(0.55, this.scale - 0.12); f.bad = 0; this.resize(); } else if (f.good >= 14 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.08); f.good = 0; this.resize(); }
   }
   dispose() { this.token++; this.stop(); this.unload(); this.unsub.forEach((u) => u()); this.ro.disconnect(); this.post.dispose(); this.pmrem.dispose(); this.probe?.cubeExt.dispose(); this.probe?.cubeInt.dispose(); this.renderer.dispose(); this.host.replaceChildren(); }
 }

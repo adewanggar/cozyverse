@@ -11,7 +11,7 @@ export interface GlassOptions { size?: [number, number]; mist?: number; dropScal
  */
 export function createGlassMaterial(assets: Assets, taps: number, o: GlassOptions = {}) {
   const m = assets.own(new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, toneMapped: false, defines: { TAPS: Math.max(6, Math.round(taps * 0.75)), ...(o.wiper ? { WIPER: 1 } : {}) },
+    side: THREE.DoubleSide, toneMapped: false, defines: { TAPS: Math.max(6, Math.round(taps * 0.75)), ...(o.wiper ? { WIPER: 1 } : {}), ...(assets.lite ? { LITE: 1 } : {}) },
     uniforms: {
       tOut: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, tRefl: { value: null }, uTime: { value: 0 }, uFlow: { value: 0 }, uRain: { value: 0 }, uBlur: { value: 3 }, uMist: { value: o.mist ?? 0.35 }, uScale: { value: o.dropScale ?? 1 },
       uReflect: { value: o.reflect ?? 1 }, uSize: { value: new THREE.Vector2(...(o.size ?? [1.4, 0.8])) }, uFrost: { value: o.frost ?? 0 }, uTilt: { value: o.flowTilt ?? 0 }, uTint: { value: new THREE.Color(o.tint ?? '#ffffff') },
@@ -56,8 +56,13 @@ export function createGlassMaterial(assets: Assets, taps: number, o: GlassOption
         #endif
         float wet = amt * (1.0 - dry * 0.93); vec3 n = vec3(0.0); float trail = 0.0;
         if (amt > 0.003) {
-          vec3 a = beads(uv, 0.0115 * uScale, wet * 1.05, 1.0), b = beads(uv + 0.37, 0.022 * uScale, wet * 0.85, 7.0), c = beads(uv + 0.71, 0.0052 * uScale, wet * 0.9, 13.0);
-          vec4 r1 = runs(uv, 0.030 * uScale, wet * 0.85, 3.0), r2 = runs(uv + 0.13, 0.019 * uScale, wet * 0.7, 9.0);
+          vec3 a = beads(uv, 0.0115 * uScale, wet * 1.05, 1.0), b = beads(uv + 0.37, 0.022 * uScale, wet * 0.85, 7.0);
+          vec4 r1 = runs(uv, 0.030 * uScale, wet * 0.85, 3.0);
+          #ifdef LITE
+            vec3 c = vec3(0.0); vec4 r2 = vec4(0.0); // the finest beads are about a pixel wide on a phone
+          #else
+            vec3 c = beads(uv + 0.71, 0.0052 * uScale, wet * 0.9, 13.0); vec4 r2 = runs(uv + 0.13, 0.019 * uScale, wet * 0.7, 9.0);
+          #endif
           trail = clamp(r1.w + r2.w * 0.8, 0.0, 1.0); n = c * (1.0 - trail) * 0.8; n = mix(n, a, a.z * (1.0 - trail)); n = mix(n, b, b.z * (1.0 - trail)); n = mix(n, r2.xyz, r2.z); n = mix(n, r1.xyz, r1.z);
         }
         float film = smoothstep(0.55, 1.2, uRain) * (1.0 - dry); vec2 fl = (texture2D(tNoise, uv * vec2(1.3, 0.5) + vec2(0.0, uFlow * 0.05)).rg - 0.5) * film * 0.035;

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { locationById, WEATHER_MIX, type LocationId, type SoundId, type TimeId, type WeatherId } from '../config/locations';
-import { detectQuality, type QualityId } from '../engine/Quality';
+import { detectQuality, isMobile, type QualityId } from '../engine/Quality';
 import type { ControlValue } from '../engine/Environment';
 
 export type Panel = 'location' | 'weather' | 'time' | 'sound' | 'lighting' | 'settings' | null;
@@ -29,4 +29,7 @@ export const useStore = create<State>()(persist((set, get) => ({
   say: (text) => set({ toast: { id: ++toastId, text } }),
   resetScene: () => { const l = get().location; if (l) set((s) => ({ scenes: { ...s.scenes, [l]: undefined }, mixes: { ...s.mixes, [l]: undefined }, objects: { ...s.objects, [l]: undefined } })); },
   addRecent: (id, title) => set((s) => ({ recent: [{ id, title }, ...s.recent.filter((r) => r.id !== id)].slice(0, 6) })),
-}), { name: 'cozyverse', version: 1, partialize: (s) => ({ prefs: s.prefs, mixes: s.mixes, scenes: s.scenes, objects: s.objects, recent: s.recent, hint: s.hint }) as unknown as State }));
+}), { name: 'cozyverse', version: 2,
+  // v1 started strong phones on Medium, which ran hot. Move them to Low once; Medium can be chosen again in Settings.
+  migrate: (old, v) => { const s = old as State; if (v < 2 && s?.prefs?.quality === 'medium' && isMobile()) s.prefs.quality = 'low'; return s; },
+  partialize: (s) => ({ prefs: s.prefs, mixes: s.mixes, scenes: s.scenes, objects: s.objects, recent: s.recent, hint: s.hint }) as unknown as State }));
